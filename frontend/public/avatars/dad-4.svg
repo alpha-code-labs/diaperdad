@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Background -->
+  <circle cx="60" cy="60" r="60" fill="#F59E0B"/>
+  <!-- Face -->
+  <circle cx="60" cy="55" r="30" fill="#FBBF24"/>
+  <!-- Neat side-parted hair -->
+  <path d="M30 48c0-16.569 13.431-30 30-30s30 13.431 30 30H30z" fill="#78350F"/>
+  <path d="M55 18c-10 2-20 12-22 30h12c1-14 6-24 14-28" fill="#92400E"/>
+  <!-- Eyes -->
+  <circle cx="48" cy="53" r="3" fill="#1E293B"/>
+  <circle cx="72" cy="53" r="3" fill="#1E293B"/>
+  <!-- Slight smile -->
+  <path d="M52 65c3 3 13 3 16 0" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+  <!-- Tie -->
+  <polygon points="60,78 55,88 60,95 65,88" fill="#DC2626"/>
+  <polygon points="57,78 63,78 62,82 58,82" fill="#EF4444"/>
+  <!-- Body hint - shirt -->
+  <path d="M35 95c0-14 11-20 25-20s25 6 25 20" fill="#F8FAFC"/>
+  <!-- Collar -->
+  <path d="M48 76l12 6l12-6" stroke="#E2E8F0" stroke-width="2" fill="none"/>
+  <!-- Shirt buttons -->
+  <circle cx="60" cy="88" r="1" fill="#CBD5E1"/>
+</svg>

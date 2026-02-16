@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.next/
+.swc/
+*.tsbuildinfo
+.DS_Store
+.env
+test-results/
+playwright-report/
+uploads/

@@ -1,0 +1,48 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Custom styles */
+@layer base {
+  body {
+    @apply bg-warm-50 text-gray-900 antialiased;
+  }
+  .dark body {
+    @apply bg-night-900 text-gray-100;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-dad-600 hover:bg-dad-700 text-white font-medium py-2 px-4 rounded-lg transition-colors duration-200;
+  }
+  .btn-secondary {
+    @apply bg-warm-50 hover:bg-warm-100 text-gray-800 font-medium py-2 px-4 rounded-lg border border-warm-200 transition-colors duration-200;
+  }
+  .btn-danger {
+    @apply bg-alert-500 hover:bg-alert-600 text-white font-medium py-2 px-4 rounded-lg transition-colors duration-200;
+  }
+  .card {
+    @apply bg-white rounded-xl shadow-card border border-warm-200 p-6;
+  }
+  .input-field {
+    @apply w-full px-4 py-2 border border-warm-300 rounded-lg focus:ring-2 focus:ring-dad-500 focus:border-transparent outline-none transition-all;
+  }
+
+  /* Dark mode component overrides */
+  .dark .btn-primary {
+    @apply bg-violet-600 hover:bg-violet-700 text-white;
+  }
+  .dark .btn-secondary {
+    @apply bg-night-800 hover:bg-night-700 text-gray-200 border-night-600;
+  }
+  .dark .btn-danger {
+    @apply bg-alert-600 hover:bg-alert-700;
+  }
+  .dark .card {
+    @apply bg-night-800 border-night-600;
+  }
+  .dark .input-field {
+    @apply bg-night-800 text-gray-100 border-night-600 focus:ring-violet-500/30 focus:border-violet-500;
+  }
+}

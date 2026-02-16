@@ -1,0 +1,641 @@
+// ─────────────────────────────────────────────────────────────
+// DiaperDad — Prisma Schema
+// Database: PostgreSQL
+// ─────────────────────────────────────────────────────────────
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ENUMS
+// ═══════════════════════════════════════════════════════════════
+
+enum Role {
+  ADMIN
+  MODERATOR
+  AUTHOR
+  MEMBER
+}
+
+enum DadType {
+  NEW_DAD
+  EXPERIENCED_DAD
+  SINGLE_DAD
+  STAY_AT_HOME_DAD
+  WORKING_DAD
+  EXPECTING
+}
+
+enum VoteType {
+  UP
+  DOWN
+}
+
+enum EventType {
+  IN_PERSON
+  ONLINE
+}
+
+enum NotificationType {
+  COMMENT_REPLY
+  POST_UPVOTE
+  GROUP_INVITE
+  EVENT_REMINDER
+  MESSAGE
+  MODERATION
+  SYSTEM
+}
+
+enum ReportStatus {
+  PENDING
+  REVIEWED
+  RESOLVED
+  DISMISSED
+}
+
+enum ModerationActionType {
+  WARN
+  SUSPEND
+  BAN
+  CONTENT_REMOVE
+}
+
+enum GroupRole {
+  ADMIN
+  MEMBER
+}
+
+enum GroupVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MODELS
+// ═══════════════════════════════════════════════════════════════
+
+enum AvatarType {
+  UPLOAD
+  SVG
+  GOOGLE
+  INITIAL
+}
+
+// ─────────────────────────────────────────────────────────────
+// User
+// ─────────────────────────────────────────────────────────────
+
+model User {
+  id                 String   @id @default(uuid())
+  email              String   @unique
+  phone              String?
+  password           String?
+  googleId           String?  @unique
+  displayName        String
+  bio                String?
+  avatarUrl          String?
+  avatarType         AvatarType @default(INITIAL)
+  avatarSvgKey       String?
+  dadType            DadType?
+  city               String?
+  childAgeBracket    String?
+  role               Role     @default(MEMBER)
+  isAnonymous        Boolean  @default(false)
+  isProfilePublic    Boolean  @default(true)
+  emailNotifications Boolean  @default(true)
+  refreshToken       String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  // Relations
+  posts              Post[]
+  comments           Comment[]
+  votes              Vote[]
+  bookmarks          Bookmark[]
+  groupMemberships   GroupMembership[]
+  conversations      ConversationParticipant[]
+  sentMessages       Message[]
+  articles           Article[]
+  reviews            Review[]
+  eventRegistrations EventRegistration[]
+  notifications      Notification[]
+  reports            Report[]               @relation("ReporterReports")
+  moderationActions  ModerationAction[]     @relation("ModeratorActions")
+  auditLogs          AuditLog[]
+  // Inverse relations (referenced by other models)
+  ownedGroups             Group[]            @relation("GroupOwner")
+  createdEvents           Event[]            @relation("EventCreator")
+  reportedAgainst         Report[]           @relation("TargetUserReports")
+  resolvedReports         Report[]           @relation("ResolvedByReports")
+  moderationTargetActions ModerationAction[] @relation("TargetUserActions")
+  createdInvites          GroupInvite[]      @relation("InviteCreator")
+  stats                   UserStats?
+
+  @@index([email])
+  @@index([createdAt])
+  @@index([role])
+  @@index([dadType])
+  @@index([city])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Forum: Categories, Posts, Comments, Votes, Bookmarks
+// ─────────────────────────────────────────────────────────────
+
+model ForumCategory {
+  id          String @id @default(uuid())
+  name        String
+  slug        String @unique
+  description String?
+  icon        String?
+  imageUrl    String?
+  sortOrder   Int    @default(0)
+
+  posts Post[]
+
+  @@index([slug])
+  @@index([sortOrder])
+}
+
+model Post {
+  id           String         @id @default(uuid())
+  title        String
+  body         String         @db.Text
+  authorId     String
+  categoryId   String?
+  groupId      String?
+  isAnonymous    Boolean        @default(false)
+  isAnnouncement Boolean        @default(false)
+  isPinned       Boolean        @default(false)
+  pinnedAt       DateTime?
+  upvoteCount    Int            @default(0)
+  downvoteCount  Int            @default(0)
+  commentCount   Int            @default(0)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  // Relations
+  author    User           @relation(fields: [authorId], references: [id])
+  category  ForumCategory? @relation(fields: [categoryId], references: [id])
+  group     Group?         @relation(fields: [groupId], references: [id])
+  comments  Comment[]
+  votes     Vote[]
+  bookmarks Bookmark[]
+  reports   Report[]
+
+  @@index([authorId])
+  @@index([categoryId])
+  @@index([groupId])
+  @@index([createdAt])
+  @@index([isPinned])
+  @@index([upvoteCount])
+}
+
+model Comment {
+  id          String   @id @default(uuid())
+  body        String   @db.Text
+  authorId    String
+  postId      String?
+  articleId   String?
+  parentId    String?
+  isAnonymous Boolean  @default(false)
+  upvoteCount   Int      @default(0)
+  downvoteCount Int      @default(0)
+  createdAt     DateTime @default(now())
+
+  // Relations
+  author  User      @relation(fields: [authorId], references: [id])
+  post    Post?     @relation(fields: [postId], references: [id])
+  article Article?  @relation(fields: [articleId], references: [id])
+  parent  Comment?  @relation("CommentReplies", fields: [parentId], references: [id])
+  replies Comment[] @relation("CommentReplies")
+  votes   Vote[]
+  reports Report[]
+
+  @@index([authorId])
+  @@index([postId])
+  @@index([articleId])
+  @@index([parentId])
+  @@index([createdAt])
+}
+
+model Vote {
+  id        String   @id @default(uuid())
+  userId    String
+  postId    String?
+  commentId String?
+  type      VoteType
+
+  // Relations
+  user    User     @relation(fields: [userId], references: [id])
+  post    Post?    @relation(fields: [postId], references: [id])
+  comment Comment? @relation(fields: [commentId], references: [id])
+
+  @@unique([userId, postId])
+  @@unique([userId, commentId])
+  @@index([userId])
+  @@index([postId])
+  @@index([commentId])
+}
+
+model Bookmark {
+  id        String   @id @default(uuid())
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id])
+  post Post @relation(fields: [postId], references: [id])
+
+  @@unique([userId, postId])
+  @@index([userId])
+  @@index([postId])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Groups
+// ─────────────────────────────────────────────────────────────
+
+model Group {
+  id          String          @id @default(uuid())
+  name        String
+  slug        String          @unique
+  description String          @db.Text
+  rules       String?         @db.Text
+  guidelines  String?         @db.Text
+  imageUrl    String?
+  visibility  GroupVisibility  @default(PUBLIC)
+  ownerId     String
+  memberCount Int             @default(0)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  // Relations
+  owner         User               @relation("GroupOwner", fields: [ownerId], references: [id])
+  memberships   GroupMembership[]
+  posts         Post[]
+  announcements GroupAnnouncement[]
+  invites       GroupInvite[]
+  events        Event[]
+
+  @@index([slug])
+  @@index([ownerId])
+  @@index([visibility])
+  @@index([createdAt])
+}
+
+model GroupMembership {
+  id       String    @id @default(uuid())
+  userId   String
+  groupId  String
+  role     GroupRole @default(MEMBER)
+  joinedAt DateTime  @default(now())
+
+  // Relations
+  user  User  @relation(fields: [userId], references: [id])
+  group Group @relation(fields: [groupId], references: [id])
+
+  @@unique([userId, groupId])
+  @@index([userId])
+  @@index([groupId])
+}
+
+model GroupAnnouncement {
+  id        String   @id @default(uuid())
+  groupId   String
+  title     String
+  body      String   @db.Text
+  isPinned  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  // Relations
+  group Group @relation(fields: [groupId], references: [id])
+
+  @@index([groupId])
+  @@index([createdAt])
+}
+
+model GroupInvite {
+  id        String   @id @default(uuid())
+  groupId   String
+  token     String   @unique
+  createdBy String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  // Relations
+  group   Group @relation(fields: [groupId], references: [id])
+  creator User  @relation("InviteCreator", fields: [createdBy], references: [id])
+
+  @@index([groupId])
+  @@index([token])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Messaging: Conversations, Participants, Messages
+// ─────────────────────────────────────────────────────────────
+
+model Conversation {
+  id        String   @id @default(uuid())
+  isGroup   Boolean  @default(false)
+  name      String?
+  createdAt DateTime @default(now())
+
+  // Relations
+  participants ConversationParticipant[]
+  messages     Message[]
+
+  @@index([createdAt])
+}
+
+model ConversationParticipant {
+  id             String @id @default(uuid())
+  conversationId String
+  userId         String
+
+  // Relations
+  conversation Conversation @relation(fields: [conversationId], references: [id])
+  user         User         @relation(fields: [userId], references: [id])
+
+  @@unique([conversationId, userId])
+  @@index([conversationId])
+  @@index([userId])
+}
+
+model Message {
+  id             String    @id @default(uuid())
+  conversationId String
+  senderId       String
+  body           String    @db.Text
+  readAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  // Relations
+  conversation Conversation @relation(fields: [conversationId], references: [id])
+  sender       User         @relation(fields: [senderId], references: [id])
+
+  @@index([conversationId])
+  @@index([senderId])
+  @@index([createdAt])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Articles
+// ─────────────────────────────────────────────────────────────
+
+model Article {
+  id            String    @id @default(uuid())
+  title         String
+  slug          String    @unique
+  body          String    @db.Text
+  excerpt       String?
+  coverImageUrl String?
+  authorId      String
+  categoryId    String
+  tags          String[]
+  publishedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  author   User            @relation(fields: [authorId], references: [id])
+  category ArticleCategory @relation(fields: [categoryId], references: [id])
+  comments Comment[]
+
+  @@index([slug])
+  @@index([authorId])
+  @@index([categoryId])
+  @@index([publishedAt])
+  @@index([createdAt])
+}
+
+model ArticleCategory {
+  id   String @id @default(uuid())
+  name String
+  slug String @unique
+
+  articles Article[]
+
+  @@index([slug])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Reviews
+// ─────────────────────────────────────────────────────────────
+
+model Review {
+  id              String   @id @default(uuid())
+  title           String
+  body            String   @db.Text
+  rating          Int
+  authorId        String
+  categoryId      String?
+  productName     String
+  productImageUrl String?
+  imageUrl        String?
+  affiliateLink   String?
+  affiliateClicks Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  author   User           @relation(fields: [authorId], references: [id])
+  category ReviewCategory? @relation(fields: [categoryId], references: [id])
+
+  @@index([authorId])
+  @@index([categoryId])
+  @@index([rating])
+  @@index([createdAt])
+}
+
+model ReviewCategory {
+  id   String @id @default(uuid())
+  name String
+  slug String @unique
+
+  reviews Review[]
+
+  @@index([slug])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Events
+// ─────────────────────────────────────────────────────────────
+
+model Event {
+  id           String    @id @default(uuid())
+  title        String
+  description  String    @db.Text
+  type         EventType
+  location     String?
+  eventUrl     String?
+  imageUrl     String?
+  startDate    DateTime
+  endDate      DateTime
+  maxAttendees Int?
+  groupId      String?
+  createdBy    String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  // Relations
+  group         Group?              @relation(fields: [groupId], references: [id])
+  creator       User                @relation("EventCreator", fields: [createdBy], references: [id])
+  registrations EventRegistration[]
+
+  @@index([groupId])
+  @@index([createdBy])
+  @@index([startDate])
+  @@index([endDate])
+  @@index([type])
+  @@index([createdAt])
+}
+
+model EventRegistration {
+  id           String   @id @default(uuid())
+  eventId      String
+  userId       String
+  registeredAt DateTime @default(now())
+
+  // Relations
+  event Event @relation(fields: [eventId], references: [id])
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@unique([eventId, userId])
+  @@index([eventId])
+  @@index([userId])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Notifications
+// ─────────────────────────────────────────────────────────────
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String
+  linkUrl   String?
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([isRead])
+  @@index([createdAt])
+  @@index([type])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Moderation: Reports, Actions, Audit Logs
+// ─────────────────────────────────────────────────────────────
+
+model Report {
+  id           String       @id @default(uuid())
+  reporterId   String
+  postId       String?
+  commentId    String?
+  targetUserId String?
+  reason       String       @db.Text
+  status       ReportStatus @default(PENDING)
+  resolvedById String?
+  resolvedAt   DateTime?
+  createdAt    DateTime     @default(now())
+
+  // Relations
+  reporter   User     @relation("ReporterReports", fields: [reporterId], references: [id])
+  post       Post?    @relation(fields: [postId], references: [id])
+  comment    Comment? @relation(fields: [commentId], references: [id])
+  targetUser User?    @relation("TargetUserReports", fields: [targetUserId], references: [id])
+  resolvedBy User?    @relation("ResolvedByReports", fields: [resolvedById], references: [id])
+
+  @@index([reporterId])
+  @@index([postId])
+  @@index([commentId])
+  @@index([targetUserId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model ModerationAction {
+  id           String               @id @default(uuid())
+  moderatorId  String
+  targetUserId String
+  action       ModerationActionType
+  reason       String               @db.Text
+  createdAt    DateTime             @default(now())
+
+  // Relations
+  moderator  User @relation("ModeratorActions", fields: [moderatorId], references: [id])
+  targetUser User @relation("TargetUserActions", fields: [targetUserId], references: [id])
+
+  @@index([moderatorId])
+  @@index([targetUserId])
+  @@index([action])
+  @@index([createdAt])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String
+  action    String
+  details   Json?
+  createdAt DateTime @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+}
+
+// ─────────────────────────────────────────────────────────────
+// User Stats (DadPoints, Streaks, Daily Caps)
+// ─────────────────────────────────────────────────────────────
+
+model UserStats {
+  id                        String    @id @default(uuid())
+  userId                    String    @unique
+  dadPoints                 Int       @default(0)
+  upvotePointsToday         Int       @default(0)
+  affiliateClickPointsToday Int       @default(0)
+  lastCapResetDate          DateTime  @default(now()) @db.Date
+  currentStreakDays          Int       @default(0)
+  bestStreakDays             Int       @default(0)
+  lastMeaningfulActionDate  DateTime? @db.Date
+  lastKnownStatus           String    @default("Rookie")
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([dadPoints])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Feature Requests
+// ─────────────────────────────────────────────────────────────
+
+model FeatureRequest {
+  id              String   @id @default(uuid())
+  userId          String
+  userDisplayName String
+  content         String   @db.Text
+  isRead          Boolean  @default(false)
+  createdAt       DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+}
